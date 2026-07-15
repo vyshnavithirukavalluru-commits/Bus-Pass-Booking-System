@@ -1,0 +1,34 @@
+version: "3.9"
+
+# Local dev / demo topology. In the cloud, "backend" becomes an Auto
+# Scaling Group of these same containers behind an Application Load
+# Balancer, and "frontend" is served from S3 + CloudFront instead of
+# nginx. See docs/Architecture_Report.docx for the full diagram.
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - JWT_SECRET=${JWT_SECRET:-dev-only-change-me-jwt-secret}
+      - TICKET_SIGNING_SECRET=${TICKET_SIGNING_SECRET:-dev-only-change-me-ticket-secret}
+    volumes:
+      - backend_data:/app/db/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  frontend:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+
+volumes:
+  backend_data:
